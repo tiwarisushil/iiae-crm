@@ -28,6 +28,7 @@ describe('RegistrationsPage unpaid registrations', () => {
     apiMock.get.mockReset();
     apiMock.post.mockReset();
     apiMock.get.mockImplementation(async (url) => {
+      if (url === '/registrations/phases') return { data: { phases: [], hasUnphased: false } };
       if (url === '/users?role=student&registrationFeePaid=false') return { data: students };
       if (url === '/users?role=counsellor') return { data: [{ _id: 'c1', name: 'Asha' }, { _id: 'c2', name: 'Bilal' }, { _id: 'c3', name: 'Off', status: 'inactive' }] };
       if (url === '/leads/registrations/s1') {
@@ -105,7 +106,7 @@ describe('RegistrationsPage unpaid registrations', () => {
     ] } });
     renderAt('/dashboard/registrations/unpaid');
     await screen.findByText('Riya');
-    fireEvent.click(screen.getAllByRole('button', { name: 'View details' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'View Riya' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Registration details' });
     expect(await within(dialog).findByText('Did not pick up')).toBeInTheDocument();
@@ -166,6 +167,7 @@ describe('RegistrationsPage unpaid registrations', () => {
 
   it('searches paid registrations the same way', async () => {
     apiMock.get.mockImplementation(async (url) => {
+      if (url === '/registrations/phases') return { data: { phases: [], hasUnphased: false } };
       if (url === '/users?role=student&registrationFeePaid=true') {
         return { data: [
           { ...students[0], email: 'riya@example.test', profile: { registrationFeePaid: true, studentId: 'IIAE/AIAEE/1' } },
@@ -179,6 +181,34 @@ describe('RegistrationsPage unpaid registrations', () => {
     fireEvent.change(screen.getByLabelText('Search registrations'), { target: { value: 'riya@example.test' } });
     expect(screen.getByText('Riya')).toBeInTheDocument();
     expect(screen.queryByText('Kabir')).not.toBeInTheDocument();
+  });
+
+  it('opens paid registration details from View and saves a remark', async () => {
+    authMock.user = { role: 'counsellor' };
+    apiMock.get.mockImplementation(async (url) => {
+      if (url === '/registrations/phases') return { data: { phases: [], hasUnphased: false } };
+      if (url === '/users?role=student&registrationFeePaid=true') {
+        return { data: [{ ...students[0], profile: { registrationFeePaid: true, studentId: 'IIAE/AIAEE/1' } }] };
+      }
+      if (url === '/leads/registrations/s1') {
+        return { data: {
+          student: { _id: 's1', name: 'Riya', phone: '9876500001', email: 'riya@example.test' },
+          registration: { studentId: 'IIAE/AIAEE/1', course: 'AME', submittedAt: '2026-10-01T10:00:00Z', feeAmount: 1500, feePaid: true, registeredBy: 'Asha' },
+          lead: null,
+          remarks: [],
+        } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    apiMock.post.mockResolvedValue({ data: { remarks: [{ remark: 'Post-payment check-in', caller: 'Asha', date: '2026-10-05T10:00:00Z' }] } });
+    renderAt('/dashboard/registrations/paid');
+    await screen.findByText('Riya');
+    expect(screen.getByRole('button', { name: 'View Riya' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'View Riya' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Registration details' });
+    fireEvent.change(within(dialog).getByLabelText('Add remark'), { target: { value: 'Post-payment check-in' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: /save remark/i }));
+    await waitFor(() => expect(apiMock.post).toHaveBeenCalledWith('/leads/registrations/s1/remarks', { remark: 'Post-payment check-in' }));
   });
 
   it('lets an admin mark a registration paid and removes it from the unpaid list', async () => {

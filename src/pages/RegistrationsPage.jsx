@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import api from '../utils/api';
 import { useAuth } from '../context/AuthContext';
-import { ClipboardList, CheckCircle, XCircle, Phone, Mail, Search } from 'lucide-react';
+import { ClipboardList, CheckCircle, XCircle, Phone, Mail, Search, Eye } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import RegistrationLeadModal from '../components/RegistrationLeadModal';
 import DeleteRecordButton from '../components/DeleteRecordButton';
@@ -34,6 +34,12 @@ const RegistrationsPage = () => {
   const canDelete = user?.role === 'admin';
   const [phases, setPhases] = useState({ phases: [], hasUnphased: false });
   const [phaseFilter, setPhaseFilter] = useState('');
+  const showLastRemark = true;
+  const tableColSpan = 4
+    + (activeTab === 'unpaid' ? 1 : 0)
+    + (showLastRemark ? 1 : 0)
+    + 1
+    + (canDelete ? 1 : 0);
 
   useEffect(() => {
     setActiveTab(location.pathname.endsWith('/paid') ? 'paid' : 'unpaid');
@@ -138,8 +144,8 @@ const RegistrationsPage = () => {
           <p className="text-xs text-slate-500 mt-1">
             {user?.role === 'counsellor'
               ? (activeTab === 'unpaid'
-                ? 'Unpaid registrations assigned to you. Call them, add a remark after each call, and help them pay.'
-                : 'Students whose registration form you submitted.')
+                ? 'Unpaid registrations you converted. Open View to add remarks after each call and help them pay.'
+                : 'Paid registrations you converted. Open View to add follow-up remarks.')
               : 'Filled registration forms. Unpaid until the fee is marked paid. Admin and manager see every student.'}
           </p>
         </div>
@@ -225,17 +231,17 @@ const RegistrationsPage = () => {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className={`w-full ${activeTab === 'unpaid' ? 'min-w-[1080px]' : 'min-w-[720px]'} text-left text-sm border-collapse`}>
+            <table className={`w-full ${activeTab === 'unpaid' ? 'min-w-[1080px]' : 'min-w-[880px]'} text-left text-sm border-collapse`}>
               <thead className="brand-header">
                 <tr className="font-semibold uppercase text-[11px] tracking-wide">
                   <th className="p-4 whitespace-nowrap">Candidate Profile</th>
                   <th className="p-4 whitespace-nowrap">Contact Details</th>
                   <th className="p-4 whitespace-nowrap">Exam Roll No</th>
                   {activeTab === 'unpaid' && <th className="p-4 whitespace-nowrap">Counsellor</th>}
-                  {activeTab === 'unpaid' && <th className="p-4 whitespace-nowrap">Last Remark</th>}
+                  {showLastRemark && <th className="p-4 whitespace-nowrap">Last Remark</th>}
                   <th className="p-4 text-center whitespace-nowrap">Payment Status</th>
-                  {activeTab === 'unpaid' && <th className="p-4 text-right whitespace-nowrap">Details</th>}
-                  {activeTab === 'paid' && canDelete && <th className="p-4 text-right whitespace-nowrap">Actions</th>}
+                  <th className="p-4 text-center whitespace-nowrap">Details</th>
+                  {canDelete && <th className="p-4 text-right whitespace-nowrap">Actions</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -319,7 +325,7 @@ const RegistrationsPage = () => {
                               : <span className="text-slate-500">Unassigned</span>}
                           </td>
                         )}
-                        {activeTab === 'unpaid' && (
+                        {showLastRemark && (
                           <td className="p-4 max-w-[240px]">
                             {student.lastRemark ? (
                               <>
@@ -347,22 +353,35 @@ const RegistrationsPage = () => {
                             </span>
                           )}
                         </td>
-                        {activeTab === 'unpaid' && (
+                        <td className="p-4">
+                          <div className="flex items-center justify-center">
+                            <button
+                              type="button"
+                              aria-label={`View ${student.name}`}
+                              onClick={() => setDetailId(student._id)}
+                              className="btn-outline !h-8 !px-2.5 text-xs"
+                            >
+                              <Eye className="w-4 h-4" /> View
+                            </button>
+                          </div>
+                        </td>
+                        {canDelete && (
                           <td className="p-4 text-right">
                             <div className="flex items-center justify-end gap-2">
-                              {!profile.currentExamPhase && (
+                              {activeTab === 'unpaid' && !profile.currentExamPhase && (
                                 <MarkRegistrationPaidButton studentId={student._id} name={student.name} onPaid={() => removeStudent(student._id)} />
                               )}
-                              <button type="button" onClick={() => setDetailId(student._id)} className="whitespace-nowrap rounded-md border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:border-ame-orange hover:text-ame-orange">
-                                View details
-                              </button>
-                              <DeleteRecordButton compact kind="registration" id={student._id} name={student.name} email={student.email} phone={student.phone} onDeleted={() => removeStudent(student._id)} />
+                              <DeleteRecordButton
+                                compact
+                                kind="registration"
+                                id={student._id}
+                                name={student.name}
+                                email={student.email}
+                                phone={student.phone}
+                                paid={activeTab === 'paid'}
+                                onDeleted={() => removeStudent(student._id)}
+                              />
                             </div>
-                          </td>
-                        )}
-                        {activeTab === 'paid' && canDelete && (
-                          <td className="p-4 text-right">
-                            <DeleteRecordButton compact kind="registration" id={student._id} name={student.name} email={student.email} phone={student.phone} paid onDeleted={() => removeStudent(student._id)} />
                           </td>
                         )}
                       </tr>
@@ -370,8 +389,8 @@ const RegistrationsPage = () => {
                   })
                 ) : (
                   <tr>
-                    <td colSpan={activeTab === 'unpaid' ? 7 : (canDelete ? 5 : 4)} className="p-8 text-center text-slate-500 font-semibold">
-                      {(search.trim() || fromDate || toDate || counsellorFilter || phaseFilter) ? 'No registrations match these filters.' : (user?.role === 'counsellor' && activeTab === 'unpaid' ? 'No unpaid registrations are assigned to you.' : 'No registrations found in this category.')}
+                    <td colSpan={tableColSpan} className="p-8 text-center text-slate-500 font-semibold">
+                      {(search.trim() || fromDate || toDate || counsellorFilter || phaseFilter) ? 'No registrations match these filters.' : (user?.role === 'counsellor' ? (activeTab === 'unpaid' ? 'No unpaid registrations you converted.' : 'No paid registrations you converted.') : 'No registrations found in this category.')}
                     </td>
                   </tr>
                 )}

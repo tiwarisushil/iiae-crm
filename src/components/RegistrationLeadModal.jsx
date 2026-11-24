@@ -59,7 +59,7 @@ const RegistrationLeadModal = ({ studentId, canOpenForm, onClose, onRemarkAdded 
         role="dialog"
         aria-modal="true"
         aria-label="Registration details"
-        className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-sm bg-white shadow-xl"
+        className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-sm bg-white shadow-xl"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-slate-100 p-5">
