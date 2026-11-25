@@ -144,7 +144,7 @@ const RegistrationsPage = () => {
           <p className="text-xs text-slate-500 mt-1">
             {user?.role === 'counsellor'
               ? (activeTab === 'unpaid'
-                ? 'Unpaid registrations you converted. Open View to add remarks after each call and help them pay.'
+                ? 'Unpaid registrations you converted or that were assigned to you. Open View to add remarks after each call and help them pay.'
                 : 'Paid registrations you converted. Open View to add follow-up remarks.')
               : 'Filled registration forms. Unpaid until the fee is marked paid. Admin and manager see every student.'}
           </p>
@@ -390,7 +390,7 @@ const RegistrationsPage = () => {
                 ) : (
                   <tr>
                     <td colSpan={tableColSpan} className="p-8 text-center text-slate-500 font-semibold">
-                      {(search.trim() || fromDate || toDate || counsellorFilter || phaseFilter) ? 'No registrations match these filters.' : (user?.role === 'counsellor' ? (activeTab === 'unpaid' ? 'No unpaid registrations you converted.' : 'No paid registrations you converted.') : 'No registrations found in this category.')}
+                      {(search.trim() || fromDate || toDate || counsellorFilter || phaseFilter) ? 'No registrations match these filters.' : (user?.role === 'counsellor' ? (activeTab === 'unpaid' ? 'No unpaid registrations for you yet.' : 'No paid registrations you converted.') : 'No registrations found in this category.')}
                     </td>
                   </tr>
                 )}
