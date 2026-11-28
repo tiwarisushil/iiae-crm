@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 
 const apiMock = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 const authMock = vi.hoisted(() => ({ user: { role: 'admin' } }));
@@ -16,11 +16,21 @@ const students = [
   { _id: 's2', name: 'Kabir', email: 'kabir@example.test', phone: '9876500002', createdAt: '2026-10-02T10:00:00Z', profile: { registrationFeePaid: false }, lead: { source: 'WEBSITE', _id: 'l2', assignedTo: { _id: 'c2', name: 'Bilal' } } },
 ];
 
-const renderAt = (path) => render(
-  <MemoryRouter initialEntries={[path]}>
-    <RegistrationsPage />
-  </MemoryRouter>
-);
+let latestSearch = '';
+const LocationProbe = () => {
+  latestSearch = useLocation().search;
+  return null;
+};
+
+const renderAt = (path) => {
+  latestSearch = '';
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <LocationProbe />
+      <RegistrationsPage />
+    </MemoryRouter>
+  );
+};
 
 describe('RegistrationsPage unpaid registrations', () => {
   beforeEach(() => {
@@ -181,6 +191,34 @@ describe('RegistrationsPage unpaid registrations', () => {
     fireEvent.change(screen.getByLabelText('Search registrations'), { target: { value: 'riya@example.test' } });
     expect(screen.getByText('Riya')).toBeInTheDocument();
     expect(screen.queryByText('Kabir')).not.toBeInTheDocument();
+    await waitFor(() => expect(latestSearch).toContain('q=riya'));
+  });
+
+  it('restores filters and pagination from the URL on load', async () => {
+    const many = Array.from({ length: 25 }, (_, index) => ({
+      _id: `s${index + 1}`,
+      name: `Student ${index + 1}`,
+      email: `s${index + 1}@example.test`,
+      phone: `9876500${String(index).padStart(3, '0')}`,
+      createdAt: '2026-10-01T10:00:00Z',
+      profile: { registrationFeePaid: false, examPhase: index < 5 ? 'Phase 1' : 'Phase 2' },
+      lead: { source: 'META', _id: `l${index + 1}`, assignedTo: null },
+    }));
+    apiMock.get.mockImplementation(async (url) => {
+      if (url === '/registrations/phases') return { data: { phases: ['Phase 1', 'Phase 2'], hasUnphased: false } };
+      if (url.startsWith('/users?role=student&registrationFeePaid=false')) {
+        const phase1 = url.includes('examPhase=Phase%201') || url.includes('examPhase=Phase 1');
+        return { data: phase1 ? many.filter((row) => row.profile.examPhase === 'Phase 1') : many };
+      }
+      if (url === '/users?role=counsellor') return { data: [] };
+      throw new Error(`unexpected GET ${url}`);
+    });
+    renderAt('/dashboard/registrations/unpaid?phase=Phase%201&limit=20');
+    expect(await screen.findByText('Student 1')).toBeInTheDocument();
+    expect(screen.getByLabelText('Filter by exam phase')).toHaveValue('Phase 1');
+    expect(screen.getByLabelText('Rows per page')).toHaveValue('20');
+    expect(screen.getByText(/5 registrations/)).toBeInTheDocument();
+    expect(screen.queryByText('Student 6')).not.toBeInTheDocument();
   });
 
   it('opens paid registration details from View and saves a remark', async () => {

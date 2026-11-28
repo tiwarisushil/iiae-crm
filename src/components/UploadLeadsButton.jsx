@@ -83,7 +83,7 @@ const UploadLeadsButton = ({ onUploaded, className = '', plain = false, onOpen }
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
                 <p className="text-xs font-bold text-slate-800">1. Download the sample</p>
                 <p className="text-[11px] text-slate-500 font-medium">
-                  The file has five columns: Name, Email, Phone, Qualification and Address. Replace the example row with your leads. Qualification can be 10th, 12th, Diploma, ITI, Graduate or Post Graduate. You can upload the filled Excel file, or a CSV file with the same column names.
+                  The file has Name, Email, Phone, Qualification and Address. Parent&apos;s Phone is optional. Replace the example row with your leads. Qualification can be 10th, 12th, Diploma, ITI, Graduate or Post Graduate. You can upload the filled Excel file, or a CSV file with the same column names.
                 </p>
                 <button type="button" onClick={downloadSample} className="btn-outline px-3 py-2 text-xs">
                   <Download className="w-4 h-4" /> Download sample

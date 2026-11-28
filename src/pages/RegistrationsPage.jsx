@@ -1,12 +1,14 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../utils/api';
 import { useAuth } from '../context/AuthContext';
-import { ClipboardList, CheckCircle, XCircle, Phone, Mail, Search, Eye } from 'lucide-react';
+import { ClipboardList, CheckCircle, XCircle, Phone, Mail, Search, Eye, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import RegistrationLeadModal from '../components/RegistrationLeadModal';
 import DeleteRecordButton from '../components/DeleteRecordButton';
 import MarkRegistrationPaidButton from '../components/MarkRegistrationPaidButton';
+
+const PAGE_SIZES = [20, 50, 100];
 
 const fileHref = (value) => {
   if (!String(value || '').startsWith('/uploads/')) return '';
@@ -14,26 +16,35 @@ const fileHref = (value) => {
   return `${apiBase.replace(/\/api\/?$/, '')}${value}`;
 };
 
+const readPageSize = (value) => {
+  const size = Number(value);
+  return PAGE_SIZES.includes(size) ? size : PAGE_SIZES[0];
+};
+
 const RegistrationsPage = () => {
   const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState(location.pathname.endsWith('/paid') ? 'paid' : 'unpaid');
-  const [fromDate, setFromDate] = useState('');
-  const [toDate, setToDate] = useState('');
-  const [search, setSearch] = useState('');
+  const activeTab = location.pathname.endsWith('/paid') ? 'paid' : 'unpaid';
+  const search = searchParams.get('q') || '';
+  const fromDate = searchParams.get('from') || '';
+  const toDate = searchParams.get('to') || '';
+  const phaseFilter = searchParams.get('phase') || '';
+  const counsellorFilter = searchParams.get('counsellor') || '';
+  const page = Math.max(1, parseInt(searchParams.get('page'), 10) || 1);
+  const pageSize = readPageSize(searchParams.get('limit'));
+  const [searchInput, setSearchInput] = useState(search);
   // Unpaid registrations are worked as leads: admin and manager pick each one's counsellor here.
   const canAssign = activeTab === 'unpaid' && ['admin', 'manager'].includes(user?.role);
   const [counsellors, setCounsellors] = useState([]);
   const [assigningId, setAssigningId] = useState('');
-  const [counsellorFilter, setCounsellorFilter] = useState('');
   const [detailId, setDetailId] = useState('');
   // Admins can delete registrations; the paid tab then gets an actions column
   const canDelete = user?.role === 'admin';
   const [phases, setPhases] = useState({ phases: [], hasUnphased: false });
-  const [phaseFilter, setPhaseFilter] = useState('');
   const showLastRemark = true;
   const tableColSpan = 4
     + (activeTab === 'unpaid' ? 1 : 0)
@@ -41,9 +52,40 @@ const RegistrationsPage = () => {
     + 1
     + (canDelete ? 1 : 0);
 
+  const patchParams = useCallback((updates, { resetPage = false } = {}) => {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      Object.entries(updates).forEach(([key, value]) => {
+        const text = value == null ? '' : String(value).trim();
+        if (!text || (key === 'page' && text === '1') || (key === 'limit' && Number(text) === PAGE_SIZES[0])) {
+          next.delete(key);
+        } else {
+          next.set(key, text);
+        }
+      });
+      if (resetPage) next.delete('page');
+      return next;
+    }, { replace: true });
+  }, [setSearchParams]);
+
+  const goToTab = (tab) => {
+    navigate({
+      pathname: `/dashboard/registrations/${tab}`,
+      search: location.search,
+    });
+  };
+
   useEffect(() => {
-    setActiveTab(location.pathname.endsWith('/paid') ? 'paid' : 'unpaid');
-  }, [location.pathname]);
+    setSearchInput(search);
+  }, [search]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (searchInput.trim() === search) return;
+      patchParams({ q: searchInput.trim() }, { resetPage: true });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput, search, patchParams]);
 
   useEffect(() => {
     fetchRegistrations();
@@ -77,7 +119,7 @@ const RegistrationsPage = () => {
   };
 
   const matchesSearch = (student) => {
-    const query = search.trim().toLowerCase();
+    const query = searchInput.trim().toLowerCase();
     if (!query) return true;
     const profile = student.profile || {};
     const haystack = [
@@ -107,6 +149,15 @@ const RegistrationsPage = () => {
     }
     return true;
   });
+
+  const total = visibleStudents.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize) || 1);
+  const currentPage = Math.min(page, totalPages);
+  const pagedStudents = visibleStudents.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
+  useEffect(() => {
+    if (page > totalPages) patchParams({ page: String(totalPages) });
+  }, [page, totalPages, patchParams]);
 
   const removeStudent = (studentId) => setStudents((current) => current.filter((item) => item._id !== studentId));
 
@@ -154,8 +205,8 @@ const RegistrationsPage = () => {
           <input
             type="search"
             aria-label="Search registrations"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Name, phone, email, roll no"
             className="input-field w-full py-2 pl-8"
           />
@@ -165,7 +216,7 @@ const RegistrationsPage = () => {
       <div className="flex flex-col gap-3 border-b border-slate-200 lg:flex-row lg:items-end lg:justify-between">
         <div className="grid grid-cols-2 sm:flex">
           <button
-            onClick={() => navigate('/dashboard/registrations/paid')}
+            onClick={() => goToTab('paid')}
             className={`pb-3 text-[11px] sm:text-xs font-bold uppercase tracking-wide border-b-2 px-2 sm:px-6 text-center transition-all cursor-pointer ${
               activeTab === 'paid'
                 ? 'border-ame-orange text-ame-orange'
@@ -175,7 +226,7 @@ const RegistrationsPage = () => {
             Paid<span className="hidden sm:inline"> Registrations</span>
           </button>
           <button
-            onClick={() => navigate('/dashboard/registrations/unpaid')}
+            onClick={() => goToTab('unpaid')}
             className={`pb-3 text-[11px] sm:text-xs font-bold uppercase tracking-wide border-b-2 px-2 sm:px-6 text-center transition-all cursor-pointer ${
               activeTab === 'unpaid'
                 ? 'border-ame-orange text-ame-orange'
@@ -190,7 +241,7 @@ const RegistrationsPage = () => {
             <select
               aria-label="Filter by exam phase"
               value={phaseFilter}
-              onChange={(e) => setPhaseFilter(e.target.value)}
+              onChange={(e) => patchParams({ phase: e.target.value }, { resetPage: true })}
               className="input-field w-full py-2 sm:w-auto sm:min-w-[140px]"
             >
               <option value="">All phases</option>
@@ -199,15 +250,15 @@ const RegistrationsPage = () => {
             </select>
           )}
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:flex">
-            <input type="date" aria-label="Registered from" value={fromDate} max={toDate || undefined} onChange={(e) => setFromDate(e.target.value)} className="input-field min-w-0 py-2 sm:w-[150px]" />
+            <input type="date" aria-label="Registered from" value={fromDate} max={toDate || undefined} onChange={(e) => patchParams({ from: e.target.value }, { resetPage: true })} className="input-field min-w-0 py-2 sm:w-[150px]" />
             <span className="text-center text-xs font-semibold text-slate-500">to</span>
-            <input type="date" aria-label="Registered to" value={toDate} min={fromDate || undefined} onChange={(e) => setToDate(e.target.value)} className="input-field min-w-0 py-2 sm:w-[150px]" />
+            <input type="date" aria-label="Registered to" value={toDate} min={fromDate || undefined} onChange={(e) => patchParams({ to: e.target.value }, { resetPage: true })} className="input-field min-w-0 py-2 sm:w-[150px]" />
           </div>
           {canAssign && (
             <select
               aria-label="Filter by counsellor"
               value={counsellorFilter}
-              onChange={(e) => setCounsellorFilter(e.target.value)}
+              onChange={(e) => patchParams({ counsellor: e.target.value }, { resetPage: true })}
               className="input-field w-full py-2 sm:w-auto sm:min-w-[160px]"
             >
               <option value="">All counsellors</option>
@@ -216,7 +267,7 @@ const RegistrationsPage = () => {
             </select>
           )}
           {(fromDate || toDate) && (
-            <button type="button" onClick={() => { setFromDate(''); setToDate(''); }} className="text-left text-[11px] font-bold text-ame-orange hover:text-amber-700">
+            <button type="button" onClick={() => patchParams({ from: '', to: '' }, { resetPage: true })} className="text-left text-[11px] font-bold text-ame-orange hover:text-amber-700">
               All dates
             </button>
           )}
@@ -245,8 +296,8 @@ const RegistrationsPage = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
-                {visibleStudents.length > 0 ? (
-                  visibleStudents.map((student) => {
+                {pagedStudents.length > 0 ? (
+                  pagedStudents.map((student) => {
                     const profile = student.profile || {};
                     return (
                       <tr key={student._id} className="hover:bg-slate-50/50">
@@ -390,12 +441,50 @@ const RegistrationsPage = () => {
                 ) : (
                   <tr>
                     <td colSpan={tableColSpan} className="p-8 text-center text-slate-500 font-semibold">
-                      {(search.trim() || fromDate || toDate || counsellorFilter || phaseFilter) ? 'No registrations match these filters.' : (user?.role === 'counsellor' ? (activeTab === 'unpaid' ? 'No unpaid registrations for you yet.' : 'No paid registrations you converted.') : 'No registrations found in this category.')}
+                      {(searchInput.trim() || fromDate || toDate || counsellorFilter || phaseFilter) ? 'No registrations match these filters.' : (user?.role === 'counsellor' ? (activeTab === 'unpaid' ? 'No unpaid registrations for you yet.' : 'No paid registrations you converted.') : 'No registrations found in this category.')}
                     </td>
                   </tr>
                 )}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {!loading && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-slate-100 p-4">
+            <div className="flex items-center gap-3">
+              <p className="text-xs text-slate-500 font-semibold">
+                {total} registration{total === 1 ? '' : 's'} | Page {currentPage} of {totalPages}
+              </p>
+              <select
+                aria-label="Rows per page"
+                value={pageSize}
+                onChange={(event) => patchParams({ limit: event.target.value }, { resetPage: true })}
+                className="input-field !h-8 !w-auto text-xs"
+              >
+                {PAGE_SIZES.map((size) => (
+                  <option key={size} value={size}>{size} per page</option>
+                ))}
+              </select>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => patchParams({ page: String(currentPage - 1) })}
+                disabled={currentPage <= 1}
+                className="btn-outline !h-8 !px-2.5 text-xs cursor-pointer disabled:opacity-40"
+              >
+                <ChevronLeft className="w-4 h-4" /> Prev
+              </button>
+              <button
+                type="button"
+                onClick={() => patchParams({ page: String(currentPage + 1) })}
+                disabled={currentPage >= totalPages}
+                className="btn-outline !h-8 !px-2.5 text-xs cursor-pointer disabled:opacity-40"
+              >
+                Next <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         )}
       </div>

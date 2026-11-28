@@ -29,6 +29,7 @@ const GoogleLeadsPage = () => {
   const [priority, setPriority] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [updatedToday, setUpdatedToday] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
@@ -71,7 +72,7 @@ const GoogleLeadsPage = () => {
 
   useEffect(() => {
     fetchLeads();
-  }, [search, assignedTo, statusId, priority, fromDate, toDate, page, pageSize]);
+  }, [search, assignedTo, statusId, priority, fromDate, toDate, updatedToday, page, pageSize]);
 
   const fetchTelecallers = async () => {
     try {
@@ -98,6 +99,7 @@ const GoogleLeadsPage = () => {
       if (priority) params.priority = priority;
       if (fromDate) params.fromDate = fromDate;
       if (toDate) params.toDate = toDate;
+      if (updatedToday) params.updatedToday = true;
 
       const response = await api.get('/google-leads', { params });
       if (requestId !== latestRequest.current) return;
@@ -123,6 +125,7 @@ const GoogleLeadsPage = () => {
     setPriority('');
     setFromDate('');
     setToDate('');
+    setUpdatedToday(false);
     setPage(1);
   };
 
@@ -200,7 +203,7 @@ const GoogleLeadsPage = () => {
     fetchLeads();
   };
 
-  const hasFilters = searchInput || assignedTo || statusId || priority || fromDate || toDate;
+  const hasFilters = searchInput || assignedTo || statusId || priority || fromDate || toDate || updatedToday;
 
   return (
     <div className="space-y-6">
@@ -267,6 +270,16 @@ const GoogleLeadsPage = () => {
               className="w-full bg-transparent border-0 rounded-none pl-10 pr-3 py-2.5 text-base text-slate-900 placeholder:text-slate-900 outline-none"
             />
           </div>
+          <button
+            type="button"
+            onClick={() => { setUpdatedToday((on) => !on); setPage(1); }}
+            aria-pressed={updatedToday}
+            className={`shrink-0 self-stretch inline-flex items-center gap-1.5 px-4 border-l border-slate-300 text-sm font-semibold cursor-pointer ${
+              updatedToday ? 'bg-ame-orange text-white' : 'bg-white text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            Updated today
+          </button>
           <button
             type="button"
             onClick={() => setFiltersOpen((open) => !open)}

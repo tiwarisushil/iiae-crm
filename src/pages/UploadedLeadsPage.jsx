@@ -30,7 +30,7 @@ const UploadedLeadsPage = () => {
   const visible = leads.filter((lead) => {
     const term = searchTerm.trim().toLowerCase();
     if (!term) return true;
-    return [lead.name, lead.email, lead.phone, lead.address, lead.qualification]
+    return [lead.name, lead.email, lead.phone, lead.alternatePhone, lead.address, lead.qualification]
       .some((value) => String(value || '').toLowerCase().includes(term));
   });
 
@@ -72,6 +72,7 @@ const UploadedLeadsPage = () => {
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase text-[11px] tracking-wide">
                   <th className="p-4">Lead</th>
+                  <th className="p-4">Parent&apos;s phone</th>
                   <th className="p-4">Qualification</th>
                   <th className="p-4">Address</th>
                   <th className="p-4">Received</th>
@@ -86,6 +87,7 @@ const UploadedLeadsPage = () => {
                         {lead.phone}{lead.email ? ` | ${lead.email}` : ''}
                       </p>
                     </td>
+                    <td className="p-4 font-semibold">{lead.alternatePhone || '—'}</td>
                     <td className="p-4 font-semibold">{lead.qualification || '—'}</td>
                     <td className="p-4 font-semibold">{lead.address || '—'}</td>
                     <td className="p-4 font-semibold text-slate-500">
@@ -94,7 +96,7 @@ const UploadedLeadsPage = () => {
                   </tr>
                 )) : (
                   <tr>
-                    <td colSpan={4} className="p-8 text-center text-slate-500 font-semibold">
+                    <td colSpan={5} className="p-8 text-center text-slate-500 font-semibold">
                       No uploaded leads yet
                     </td>
                   </tr>

@@ -25,6 +25,7 @@ const MyMetaLeadsPage = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('');
+  const [updatedToday, setUpdatedToday] = useState(false);
   const [page, setPage] = useState(1);
 
   // Lead modal
@@ -50,7 +51,7 @@ const MyMetaLeadsPage = () => {
 
   useEffect(() => {
     fetchLeads();
-  }, [tab, search, statusFilter, priorityFilter, page]);
+  }, [tab, search, statusFilter, priorityFilter, updatedToday, page]);
 
   const fetchStatuses = async () => {
     try {
@@ -71,6 +72,7 @@ const MyMetaLeadsPage = () => {
       if (search) params.search = search;
       if (statusFilter) params.statusId = statusFilter;
       if (priorityFilter) params.priority = priorityFilter;
+      if (updatedToday) params.updatedToday = true;
 
       const response = await api.get('/integrations/meta/my-leads', { params });
       if (requestId !== latestRequest.current) return;
@@ -180,7 +182,7 @@ const MyMetaLeadsPage = () => {
     }
   };
 
-  const hasFilters = searchInput || statusFilter || priorityFilter;
+  const hasFilters = searchInput || statusFilter || priorityFilter || updatedToday;
 
   return (
     <div className="space-y-6">
@@ -257,6 +259,16 @@ const MyMetaLeadsPage = () => {
               <option key={option.value} value={option.value}>{option.label}</option>
             ))}
           </select>
+          <button
+            type="button"
+            onClick={() => { setUpdatedToday((on) => !on); setPage(1); }}
+            aria-pressed={updatedToday}
+            className={`shrink-0 rounded-md px-3 py-2 text-sm font-semibold cursor-pointer ${
+              updatedToday ? 'bg-ame-orange text-white' : 'btn-outline'
+            }`}
+          >
+            Updated today
+          </button>
         </div>
       </div>
 

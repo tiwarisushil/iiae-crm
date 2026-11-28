@@ -34,6 +34,7 @@ const CounsellorTasksPage = () => {
   const [priorityBusy, setPriorityBusy] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [updatedToday, setUpdatedToday] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
@@ -73,6 +74,7 @@ const CounsellorTasksPage = () => {
         if (priority) params.priority = priority;
         if (fromDate) params.from = new Date(`${fromDate}T00:00:00`).toISOString();
         if (toDate) params.to = new Date(`${toDate}T23:59:59.999`).toISOString();
+        if (updatedToday) params.updatedToday = true;
 
         const response = await api.get(`/integrations/meta/reports/telecallers/${counsellorId}`, { params });
         if (requestId !== latestRequest.current) return;
@@ -94,7 +96,7 @@ const CounsellorTasksPage = () => {
       }
     };
     load();
-  }, [counsellorId, search, source, statusId, priority, fromDate, toDate, page, pageSize, revision]);
+  }, [counsellorId, search, source, statusId, priority, fromDate, toDate, updatedToday, page, pageSize, revision]);
 
   const updateFilter = (setter) => (event) => {
     setter(event.target.value);
@@ -108,6 +110,7 @@ const CounsellorTasksPage = () => {
     setPriority('');
     setFromDate('');
     setToDate('');
+    setUpdatedToday(false);
     setPage(1);
   };
 
@@ -207,7 +210,7 @@ const CounsellorTasksPage = () => {
     }
   };
 
-  const hasFilters = searchInput || source || statusId || priority || fromDate || toDate;
+  const hasFilters = searchInput || source || statusId || priority || fromDate || toDate || updatedToday;
 
   return (
     <div className="space-y-6">
@@ -243,6 +246,16 @@ const CounsellorTasksPage = () => {
                   className="w-full bg-transparent border-0 rounded-none pl-10 pr-3 py-2.5 text-base text-slate-900 placeholder:text-slate-900 outline-none"
                 />
               </div>
+              <button
+                type="button"
+                onClick={() => { setUpdatedToday((on) => !on); setPage(1); }}
+                aria-pressed={updatedToday}
+                className={`shrink-0 self-stretch inline-flex items-center gap-1.5 px-4 border-l border-slate-300 text-sm font-semibold cursor-pointer ${
+                  updatedToday ? 'bg-ame-orange text-white' : 'bg-white text-slate-900 hover:bg-slate-50'
+                }`}
+              >
+                Updated today
+              </button>
               <button
                 type="button"
                 onClick={() => setFiltersOpen((open) => !open)}

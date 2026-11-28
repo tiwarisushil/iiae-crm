@@ -14,9 +14,17 @@ const findColor = (color) => STATUS_COLORS.find((c) => c.value === color) || STA
 export const statusBadgeClass = (color) => findColor(color).badge;
 export const statusDotClass = (color) => findColor(color).dot;
 
+const FIELD_LABELS = {
+  parent_phone: "Parent's phone",
+  alternate_phone: "Parent's phone",
+  parent_email: "Parent's email",
+};
+
 // "which_course_interests_you?" -> "Which course interests you?"
 export const formatFieldLabel = (key) => {
-  const label = key.replace(/_/g, ' ').trim();
+  const normalized = String(key || '').trim().toLowerCase();
+  if (FIELD_LABELS[normalized]) return FIELD_LABELS[normalized];
+  const label = normalized.replace(/_/g, ' ').trim();
   return label.charAt(0).toUpperCase() + label.slice(1);
 };
 
