@@ -25,8 +25,13 @@ const MyMetaLeadsPage = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('');
+  const [sourceFilter, setSourceFilter] = useState('');
+  const [remarkPeriod, setRemarkPeriod] = useState('');
+  const [remarkFrom, setRemarkFrom] = useState('');
+  const [remarkTo, setRemarkTo] = useState('');
   const [updatedToday, setUpdatedToday] = useState(false);
   const [page, setPage] = useState(1);
+  const hasRemarkFilter = remarkPeriod === 'custom' ? Boolean(remarkFrom || remarkTo) : Boolean(remarkPeriod);
 
   // Lead modal
   const [selected, setSelected] = useState(null);
@@ -51,7 +56,7 @@ const MyMetaLeadsPage = () => {
 
   useEffect(() => {
     fetchLeads();
-  }, [tab, search, statusFilter, priorityFilter, updatedToday, page]);
+  }, [tab, search, statusFilter, priorityFilter, sourceFilter, remarkPeriod, remarkFrom, remarkTo, updatedToday, page]);
 
   const fetchStatuses = async () => {
     try {
@@ -72,6 +77,13 @@ const MyMetaLeadsPage = () => {
       if (search) params.search = search;
       if (statusFilter) params.statusId = statusFilter;
       if (priorityFilter) params.priority = priorityFilter;
+      if (sourceFilter) params.source = sourceFilter;
+      if (remarkPeriod === 'custom') {
+        if (remarkFrom) params.remarkFrom = remarkFrom;
+        if (remarkTo) params.remarkTo = remarkTo;
+      } else if (remarkPeriod) {
+        params.remarkPeriod = remarkPeriod;
+      }
       if (updatedToday) params.updatedToday = true;
 
       const response = await api.get('/integrations/meta/my-leads', { params });
@@ -182,7 +194,7 @@ const MyMetaLeadsPage = () => {
     }
   };
 
-  const hasFilters = searchInput || statusFilter || priorityFilter || updatedToday;
+  const hasFilters = searchInput || statusFilter || priorityFilter || sourceFilter || hasRemarkFilter || updatedToday;
 
   return (
     <div className="space-y-6">
@@ -222,7 +234,7 @@ const MyMetaLeadsPage = () => {
       )}
 
       {/* Filter and search */}
-      <div className="glass-card p-4 flex flex-col md:flex-row gap-4 items-center justify-between">
+      <div className="glass-card p-4 space-y-3">
         <div className="relative w-full md:max-w-md">
           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
             <Search className="h-4.5 w-4.5 text-ame-orange" />
@@ -236,9 +248,9 @@ const MyMetaLeadsPage = () => {
           />
         </div>
 
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 w-full md:w-auto">
-          <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide shrink-0">Filter</label>
+        <div className="flex flex-wrap items-center gap-3 [&_select]:w-full sm:[&_select]:w-auto">
           <select
+            aria-label="Filter by status"
             value={statusFilter}
             onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
             className="input-field py-2"
@@ -249,6 +261,41 @@ const MyMetaLeadsPage = () => {
               <option key={s._id} value={s._id}>{s.name}</option>
             ))}
           </select>
+          <select
+            aria-label="Filter by lead source"
+            value={sourceFilter}
+            onChange={(e) => { setSourceFilter(e.target.value); setPage(1); }}
+            className="input-field py-2"
+          >
+            <option value="">All sources</option>
+            <option value="meta">Meta</option>
+            <option value="website">Website</option>
+            <option value="upload">Upload</option>
+            <option value="form">Form</option>
+          </select>
+          <select
+            aria-label="Filter by comment date"
+            value={remarkPeriod}
+            onChange={(e) => { setRemarkPeriod(e.target.value); setPage(1); }}
+            className="input-field py-2"
+          >
+            <option value="">All comment dates</option>
+            <option value="today">Comments today</option>
+            <option value="yesterday">Comments yesterday</option>
+            <option value="custom">Custom comment dates</option>
+          </select>
+          {remarkPeriod === 'custom' && (
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                From
+                <input type="date" aria-label="Comments from" value={remarkFrom} max={remarkTo || undefined} onChange={(e) => { setRemarkFrom(e.target.value); setPage(1); }} className="input-field py-2" />
+              </label>
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                To
+                <input type="date" aria-label="Comments to" value={remarkTo} min={remarkFrom || undefined} onChange={(e) => { setRemarkTo(e.target.value); setPage(1); }} className="input-field py-2" />
+              </label>
+            </div>
+          )}
           <select
             aria-label="Filter priority"
             value={priorityFilter}
@@ -285,7 +332,7 @@ const MyMetaLeadsPage = () => {
                 <tr className="font-semibold uppercase text-[11px] tracking-wide">
                   <th className="p-4">Lead</th>
                   <th className="p-4">Source</th>
-                  <th className="p-4">Last Remark</th>
+                  <th className="p-4">{hasRemarkFilter ? 'Matching Remark' : 'Last Remark'}</th>
                   <th className="p-4">Status</th>
                   <th className="p-4">{tab === 'active' ? 'Assigned' : 'Reassigned'}</th>
                   <th className="p-4 text-center">{tab === 'active' ? 'Update' : 'Details'}</th>
@@ -296,7 +343,7 @@ const MyMetaLeadsPage = () => {
                   assignments.map((a) => {
                     const lead = a.lead;
                     const contact = [lead.phone, lead.email].filter(Boolean).join(' | ');
-                    const lastEntry = a.history[a.history.length - 1];
+                    const lastEntry = hasRemarkFilter ? a.matchingRemark : a.history[a.history.length - 1];
                     return (
                       <tr key={a._id} className={lead.isPriority ? 'bg-amber-50/60 hover:bg-amber-50' : 'hover:bg-slate-50/50'}>
                         <td className="p-4">
@@ -321,7 +368,7 @@ const MyMetaLeadsPage = () => {
                           {lastEntry ? (
                             <div className="space-y-1">
                               <p className="text-xs text-slate-700 truncate font-medium">{lastEntry.remark ? `"${lastEntry.remark}"` : 'No remark'}</p>
-                              <p className="text-[11px] text-slate-500 font-bold uppercase">{new Date(lastEntry.changedAt).toLocaleDateString()}</p>
+                              <p className="text-[11px] text-slate-500 font-bold uppercase">{new Date(lastEntry.changedAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</p>
                             </div>
                           ) : (
                             <span className="text-slate-500 font-semibold text-[11px]">No follow-up logged</span>
