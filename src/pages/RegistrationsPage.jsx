@@ -196,7 +196,7 @@ const RegistrationsPage = () => {
             {user?.role === 'counsellor'
               ? (activeTab === 'unpaid'
                 ? 'Unpaid registrations you converted or that were assigned to you. Open View to add remarks after each call and help them pay.'
-                : 'Paid registrations you converted. Open View to add follow-up remarks.')
+                : 'Paid registrations you converted or that are assigned to you.')
               : 'Filled registration forms. Unpaid until the fee is marked paid. Admin and manager see every student.'}
           </p>
         </div>
@@ -307,9 +307,13 @@ const RegistrationsPage = () => {
                               {student.name.split(' ').map(n=>n[0]).join('').toUpperCase()}
                             </div> */}
                             <div>
-                              <Link to={`/dashboard/registrations/student/${student._id}`} className="font-bold text-slate-900 leading-tight capitalize hover:text-ame-orange">
-                                {student.name}
-                              </Link>
+                              {student.listOnly ? (
+                                <span className="font-bold text-slate-900 leading-tight capitalize">{student.name}</span>
+                              ) : (
+                                <Link to={`/dashboard/registrations/student/${student._id}`} className="font-bold text-slate-900 leading-tight capitalize hover:text-ame-orange">
+                                  {student.name}
+                                </Link>
+                              )}
                               <p className="text-[11px] text-slate-500 font-semibold mt-0.5 uppercase">
                                 Registered: {new Date(student.createdAt).toLocaleDateString()}
                               </p>
@@ -405,16 +409,18 @@ const RegistrationsPage = () => {
                           )}
                         </td>
                         <td className="p-4">
-                          <div className="flex items-center justify-center">
-                            <button
-                              type="button"
-                              aria-label={`View ${student.name}`}
-                              onClick={() => setDetailId(student._id)}
-                              className="btn-outline !h-8 !px-2.5 text-xs"
-                            >
-                              <Eye className="w-4 h-4" /> View
-                            </button>
-                          </div>
+                          {!student.listOnly && (
+                            <div className="flex items-center justify-center">
+                              <button
+                                type="button"
+                                aria-label={`View ${student.name}`}
+                                onClick={() => setDetailId(student._id)}
+                                className="btn-outline !h-8 !px-2.5 text-xs"
+                              >
+                                <Eye className="w-4 h-4" /> View
+                              </button>
+                            </div>
+                          )}
                         </td>
                         {canDelete && (
                           <td className="p-4 text-right">
@@ -441,7 +447,7 @@ const RegistrationsPage = () => {
                 ) : (
                   <tr>
                     <td colSpan={tableColSpan} className="p-8 text-center text-slate-500 font-semibold">
-                      {(searchInput.trim() || fromDate || toDate || counsellorFilter || phaseFilter) ? 'No registrations match these filters.' : (user?.role === 'counsellor' ? (activeTab === 'unpaid' ? 'No unpaid registrations for you yet.' : 'No paid registrations you converted.') : 'No registrations found in this category.')}
+                      {(searchInput.trim() || fromDate || toDate || counsellorFilter || phaseFilter) ? 'No registrations match these filters.' : (user?.role === 'counsellor' ? `No ${activeTab} registrations for you yet.` : 'No registrations found in this category.')}
                     </td>
                   </tr>
                 )}

@@ -221,12 +221,15 @@ describe('RegistrationsPage unpaid registrations', () => {
     expect(screen.queryByText('Student 6')).not.toBeInTheDocument();
   });
 
-  it('opens paid registration details from View and saves a remark', async () => {
+  it('shows assigned paid students and opens details only for registrations the counsellor converted', async () => {
     authMock.user = { role: 'counsellor' };
     apiMock.get.mockImplementation(async (url) => {
       if (url === '/registrations/phases') return { data: { phases: [], hasUnphased: false } };
       if (url === '/users?role=student&registrationFeePaid=true') {
-        return { data: [{ ...students[0], profile: { registrationFeePaid: true, studentId: 'IIAE/AIAEE/1' } }] };
+        return { data: [
+          { ...students[0], profile: { registrationFeePaid: true, studentId: 'IIAE/AIAEE/1' } },
+          { ...students[1], listOnly: true, profile: { registrationFeePaid: true, studentId: 'IIAE/AIAEE/2' } },
+        ] };
       }
       if (url === '/leads/registrations/s1') {
         return { data: {
@@ -240,7 +243,10 @@ describe('RegistrationsPage unpaid registrations', () => {
     });
     apiMock.post.mockResolvedValue({ data: { remarks: [{ remark: 'Post-payment check-in', caller: 'Asha', date: '2026-10-05T10:00:00Z' }] } });
     renderAt('/dashboard/registrations/paid');
-    await screen.findByText('Riya');
+    expect(await screen.findByText('Kabir')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Kabir' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'View Kabir' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Riya' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'View Riya' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'View Riya' }));
     const dialog = await screen.findByRole('dialog', { name: 'Registration details' });
