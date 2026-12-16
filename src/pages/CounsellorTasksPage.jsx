@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import api from '../utils/api';
+import CommentDateFilter, { commentDateParams, hasCommentDateFilter } from '../components/CommentDateFilter';
 import { ClipboardList, Search, Eye, X, ChevronLeft, ChevronRight, ChevronDown, Lock } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { statusBadgeClass, formatFieldLabel, formatFieldValue, isHiddenLeadField } from '../utils/metaLeadStatus';
@@ -35,6 +36,8 @@ const CounsellorTasksPage = () => {
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [updatedToday, setUpdatedToday] = useState(false);
+  const [commentDates, setCommentDates] = useState({});
+  const commentDateActive = hasCommentDateFilter(commentDates);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
@@ -67,7 +70,7 @@ const CounsellorTasksPage = () => {
       setLoading(true);
       setMissing(false);
       try {
-        const params = { page, limit: pageSize };
+        const params = { page, limit: pageSize, ...commentDateParams(commentDates) };
         if (search) params.search = search;
         if (source) params.source = source;
         if (statusId) params.statusId = statusId;
@@ -96,7 +99,7 @@ const CounsellorTasksPage = () => {
       }
     };
     load();
-  }, [counsellorId, search, source, statusId, priority, fromDate, toDate, updatedToday, page, pageSize, revision]);
+  }, [counsellorId, search, source, statusId, priority, fromDate, toDate, updatedToday, commentDates, page, pageSize, revision]);
 
   const updateFilter = (setter) => (event) => {
     setter(event.target.value);
@@ -111,6 +114,7 @@ const CounsellorTasksPage = () => {
     setFromDate('');
     setToDate('');
     setUpdatedToday(false);
+    setCommentDates({});
     setPage(1);
   };
 
@@ -210,7 +214,7 @@ const CounsellorTasksPage = () => {
     }
   };
 
-  const hasFilters = searchInput || source || statusId || priority || fromDate || toDate || updatedToday;
+  const hasFilters = searchInput || source || statusId || priority || fromDate || toDate || updatedToday || commentDateActive;
 
   return (
     <div className="space-y-6">
@@ -263,9 +267,9 @@ const CounsellorTasksPage = () => {
                 className={`shrink-0 self-stretch inline-flex items-center gap-1.5 px-4 border-l border-slate-300 text-base font-semibold text-slate-900 hover:bg-slate-50 cursor-pointer ${filtersOpen ? 'bg-slate-50' : 'bg-white'}`}
               >
                 Filter
-                {(source || statusId || priority || fromDate || toDate) && (
+                {(source || statusId || priority || fromDate || toDate || commentDateActive) && (
                   <span className="min-w-5 h-5 px-1 rounded-full bg-primary text-white text-[11px] font-bold inline-flex items-center justify-center">
-                    {[source, statusId, priority, fromDate, toDate].filter(Boolean).length}
+                    {[source, statusId, priority, fromDate, toDate, commentDateActive].filter(Boolean).length}
                   </span>
                 )}
                 <ChevronDown className={`w-4 h-4 transition-transform duration-300 ${filtersOpen ? 'rotate-180' : ''}`} />
@@ -306,6 +310,7 @@ const CounsellorTasksPage = () => {
                   </div>
                   <div className="border-t border-slate-200 pt-4">
                     <span className="block text-xs font-bold uppercase tracking-wide text-slate-900 mb-1.5">Received</span>
+                    <CommentDateFilter value={commentDates} onChange={(value) => { setCommentDates(value); setPage(1); }} />
                     <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                       <input type="date" aria-label="Received from" value={fromDate} max={toDate || undefined} onChange={updateFilter(setFromDate)} className="input-field rounded-md bg-white text-base text-slate-900 py-2 sm:max-w-[180px]" />
                       <span className="text-sm font-semibold text-slate-900">to</span>

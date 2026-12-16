@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../utils/api';
+import CommentDateFilter, { commentDateParams, hasCommentDateFilter } from '../components/CommentDateFilter';
 import { Megaphone, Search, Eye, X, ChevronLeft, ChevronRight, ChevronDown, Plug, UserPlus, ListChecks, Lock, MoreVertical } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import MetaLeadStatusManager from '../components/MetaLeadStatusManager';
@@ -32,6 +33,8 @@ const MetaLeadsPage = () => {
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [updatedToday, setUpdatedToday] = useState(false);
+  const [commentDates, setCommentDates] = useState({});
+  const commentDateActive = hasCommentDateFilter(commentDates);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
@@ -76,7 +79,7 @@ const MetaLeadsPage = () => {
 
   useEffect(() => {
     fetchLeads();
-  }, [search, pageId, formId, assignedTo, statusId, priority, fromDate, toDate, updatedToday, page, pageSize]);
+  }, [search, pageId, formId, assignedTo, statusId, priority, fromDate, toDate, updatedToday, commentDates, page, pageSize]);
 
   const fetchFilterOptions = async () => {
     try {
@@ -103,7 +106,7 @@ const MetaLeadsPage = () => {
     const requestId = ++latestRequest.current;
     setLoading(true);
     try {
-      const params = { page, limit: pageSize };
+      const params = { page, limit: pageSize, ...commentDateParams(commentDates) };
       if (search) params.search = search;
       if (pageId) params.pageId = pageId;
       if (formId) params.formId = formId;
@@ -153,6 +156,7 @@ const MetaLeadsPage = () => {
     setFromDate('');
     setToDate('');
     setUpdatedToday(false);
+    setCommentDates({});
     setPage(1);
   };
 
@@ -261,7 +265,7 @@ const MetaLeadsPage = () => {
   };
 
   const formOptions = pageId ? filterOptions.forms.filter((f) => f.pageId === pageId) : filterOptions.forms;
-  const hasFilters = searchInput || pageId || formId || assignedTo || statusId || priority || fromDate || toDate || updatedToday;
+  const hasFilters = searchInput || pageId || formId || assignedTo || statusId || priority || fromDate || toDate || updatedToday || commentDateActive;
 
   return (
     <div className="space-y-6">
@@ -355,9 +359,9 @@ const MetaLeadsPage = () => {
             className={`shrink-0 self-stretch inline-flex items-center gap-1.5 px-4 border-l border-slate-300 text-base font-semibold text-slate-900 hover:bg-slate-50 cursor-pointer ${filtersOpen ? 'bg-slate-50' : 'bg-white'}`}
           >
             Filter
-            {(pageId || formId || assignedTo || statusId || priority || fromDate || toDate) && (
+            {(pageId || formId || assignedTo || statusId || priority || fromDate || toDate || commentDateActive) && (
               <span className="min-w-5 h-5 px-1 rounded-full bg-primary text-white text-[11px] font-bold inline-flex items-center justify-center">
-                {[pageId, formId, assignedTo, statusId, priority, fromDate, toDate].filter(Boolean).length}
+                {[pageId, formId, assignedTo, statusId, priority, fromDate, toDate, commentDateActive].filter(Boolean).length}
               </span>
             )}
             <ChevronDown className={`w-4 h-4 transition-transform duration-300 ${filtersOpen ? 'rotate-180' : ''}`} />
@@ -416,6 +420,7 @@ const MetaLeadsPage = () => {
               </div>
               <div className="border-t border-slate-200 pt-4">
                 <span className="block text-xs font-bold uppercase tracking-wide text-slate-900 mb-1.5">Received</span>
+                <CommentDateFilter value={commentDates} onChange={(value) => { setCommentDates(value); setPage(1); }} />
                 <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                   <input type="date" aria-label="Received from" value={fromDate} max={toDate || undefined} onChange={updateFilter(setFromDate)} className="input-field rounded-md bg-white text-base text-slate-900 py-2 sm:max-w-[180px]" />
                   <span className="text-sm font-semibold text-slate-900">to</span>

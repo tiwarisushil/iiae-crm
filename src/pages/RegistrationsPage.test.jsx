@@ -53,6 +53,24 @@ describe('RegistrationsPage unpaid registrations', () => {
     });
   });
 
+  it('applies an admin comment date filter across both registration tabs', async () => {
+    apiMock.get.mockImplementation(async (url) => {
+      if (url === '/registrations/phases') return { data: { phases: [], hasUnphased: false } };
+      if (url === '/users?role=counsellor') return { data: [] };
+      if (url.startsWith('/users?role=student&registrationFeePaid=')) return { data: [] };
+      throw new Error(`unexpected GET ${url}`);
+    });
+    renderAt('/dashboard/registrations/unpaid');
+    fireEvent.change(screen.getByLabelText('Filter by comment date'), { target: { value: 'yesterday' } });
+    await waitFor(() => expect(apiMock.get).toHaveBeenCalledWith('/users?role=student&registrationFeePaid=false&remarkPeriod=yesterday'));
+    fireEvent.click(screen.getByRole('button', { name: /^paid/i }));
+    await waitFor(() => expect(apiMock.get).toHaveBeenCalledWith('/users?role=student&registrationFeePaid=true&remarkPeriod=yesterday'));
+    fireEvent.change(screen.getByLabelText('Filter by comment date'), { target: { value: 'custom' } });
+    fireEvent.change(screen.getByLabelText('Comments from'), { target: { value: '2026-12-01' } });
+    fireEvent.change(screen.getByLabelText('Comments to'), { target: { value: '2026-12-10' } });
+    await waitFor(() => expect(apiMock.get).toHaveBeenCalledWith('/users?role=student&registrationFeePaid=true&remarkFrom=2026-12-01&remarkTo=2026-12-10'));
+  });
+
   it('lists unpaid registrations without a strong-lead tag', async () => {
     renderAt('/dashboard/registrations/unpaid');
     expect(await screen.findByText('Riya')).toBeInTheDocument();

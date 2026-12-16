@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../utils/api';
 import { useAuth } from '../context/AuthContext';
@@ -7,6 +7,7 @@ import { toast } from 'react-hot-toast';
 import RegistrationLeadModal from '../components/RegistrationLeadModal';
 import DeleteRecordButton from '../components/DeleteRecordButton';
 import MarkRegistrationPaidButton from '../components/MarkRegistrationPaidButton';
+import CommentDateFilter, { commentDateParams, hasCommentDateFilter } from '../components/CommentDateFilter';
 
 const PAGE_SIZES = [20, 50, 100];
 
@@ -28,12 +29,19 @@ const RegistrationsPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
+  const latestRequest = useRef(0);
   const activeTab = location.pathname.endsWith('/paid') ? 'paid' : 'unpaid';
   const search = searchParams.get('q') || '';
   const fromDate = searchParams.get('from') || '';
   const toDate = searchParams.get('to') || '';
   const phaseFilter = searchParams.get('phase') || '';
   const counsellorFilter = searchParams.get('counsellor') || '';
+  const canFilterComments = ['admin', 'manager'].includes(user?.role);
+  const commentPeriod = canFilterComments ? searchParams.get('commentDate') || '' : '';
+  const commentFrom = commentPeriod === 'custom' ? searchParams.get('commentFrom') || '' : '';
+  const commentTo = commentPeriod === 'custom' ? searchParams.get('commentTo') || '' : '';
+  const commentDates = { period: commentPeriod, from: commentFrom, to: commentTo };
+  const commentDateActive = hasCommentDateFilter(commentDates);
   const page = Math.max(1, parseInt(searchParams.get('page'), 10) || 1);
   const pageSize = readPageSize(searchParams.get('limit'));
   const [searchInput, setSearchInput] = useState(search);
@@ -89,7 +97,7 @@ const RegistrationsPage = () => {
 
   useEffect(() => {
     fetchRegistrations();
-  }, [activeTab, phaseFilter]);
+  }, [activeTab, phaseFilter, commentPeriod, commentFrom, commentTo]);
 
   useEffect(() => {
     api.get('/registrations/phases')
@@ -105,16 +113,19 @@ const RegistrationsPage = () => {
   }, [canAssign]);
 
   const fetchRegistrations = async () => {
+    const requestId = ++latestRequest.current;
     setLoading(true);
     try {
       // Fetch users with role student filtered by registration status
       const phaseQuery = phaseFilter ? `&examPhase=${encodeURIComponent(phaseFilter)}` : '';
-      const response = await api.get(`/users?role=student&registrationFeePaid=${activeTab === 'paid'}${phaseQuery}`);
-      setStudents(response.data);
+      const commentQuery = new URLSearchParams(commentDateParams(commentDates)).toString();
+      const query = `role=student&registrationFeePaid=${activeTab === 'paid'}${phaseQuery}`;
+      const response = await api.get(`/users?${query}${commentQuery ? `&${commentQuery}` : ''}`);
+      if (requestId === latestRequest.current) setStudents(response.data);
     } catch (error) {
-      toast.error('Failed to load registrations');
+      if (requestId === latestRequest.current) toast.error('Failed to load registrations');
     } finally {
-      setLoading(false);
+      if (requestId === latestRequest.current) setLoading(false);
     }
   };
 
@@ -161,9 +172,15 @@ const RegistrationsPage = () => {
 
   const removeStudent = (studentId) => setStudents((current) => current.filter((item) => item._id !== studentId));
 
-  const showRemark = (studentId, lastRemark) => setStudents((current) => current.map((item) => (
-    item._id === studentId ? { ...item, lastRemark } : item
-  )));
+  const showRemark = (studentId, lastRemark) => {
+    if (commentDateActive) {
+      fetchRegistrations();
+      return;
+    }
+    setStudents((current) => current.map((item) => (
+      item._id === studentId ? { ...item, lastRemark } : item
+    )));
+  };
 
   const handleAssign = async (student, counsellorId) => {
     setAssigningId(student._id);
@@ -237,6 +254,16 @@ const RegistrationsPage = () => {
           </button>
         </div>
         <div className="flex flex-col gap-2 pb-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+          {canFilterComments && (
+            <CommentDateFilter
+              value={commentDates}
+              onChange={({ period, from, to }) => patchParams({
+                commentDate: period,
+                commentFrom: period === 'custom' ? from : '',
+                commentTo: period === 'custom' ? to : '',
+              }, { resetPage: true })}
+            />
+          )}
           {(phases.phases.length > 0 || phases.hasUnphased) && (
             <select
               aria-label="Filter by exam phase"
@@ -289,7 +316,7 @@ const RegistrationsPage = () => {
                   <th className="p-4 whitespace-nowrap">Contact Details</th>
                   <th className="p-4 whitespace-nowrap">Exam Roll No</th>
                   {activeTab === 'unpaid' && <th className="p-4 whitespace-nowrap">Counsellor</th>}
-                  {showLastRemark && <th className="p-4 whitespace-nowrap">Last Remark</th>}
+                  {showLastRemark && <th className="p-4 whitespace-nowrap">{commentDateActive ? 'Matching Remark' : 'Last Remark'}</th>}
                   <th className="p-4 text-center whitespace-nowrap">Payment Status</th>
                   <th className="p-4 text-center whitespace-nowrap">Details</th>
                   {canDelete && <th className="p-4 text-right whitespace-nowrap">Actions</th>}
@@ -386,7 +413,7 @@ const RegistrationsPage = () => {
                               <>
                                 <p className="line-clamp-2 text-xs text-slate-700">{student.lastRemark.remark}</p>
                                 <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
-                                  {student.lastRemark.caller} · {new Date(student.lastRemark.date).toLocaleDateString()}
+                                  {student.lastRemark.caller} · {new Date(student.lastRemark.date).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}
                                 </p>
                               </>
                             ) : <span className="text-xs text-slate-500">No remarks yet</span>}
@@ -447,7 +474,7 @@ const RegistrationsPage = () => {
                 ) : (
                   <tr>
                     <td colSpan={tableColSpan} className="p-8 text-center text-slate-500 font-semibold">
-                      {(searchInput.trim() || fromDate || toDate || counsellorFilter || phaseFilter) ? 'No registrations match these filters.' : (user?.role === 'counsellor' ? `No ${activeTab} registrations for you yet.` : 'No registrations found in this category.')}
+                      {(searchInput.trim() || fromDate || toDate || counsellorFilter || phaseFilter || commentDateActive) ? 'No registrations match these filters.' : (user?.role === 'counsellor' ? `No ${activeTab} registrations for you yet.` : 'No registrations found in this category.')}
                     </td>
                   </tr>
                 )}
